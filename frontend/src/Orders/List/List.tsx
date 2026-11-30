@@ -1,11 +1,10 @@
-
 import { useState } from "react";
 import { useApi } from "../../Hooks/useApi";
 import { getOrders } from "../../api/orders";
 import Loading from "../../components/Loading";
 
 function List() {
-  const { data: orders, loading, error } = useApi(getOrders, []);
+  const { data: orders, error, loading } = useApi(getOrders, []);
 
   const listEstatus: string[] = [...new Set(orders.map((x) => x.estado))];
 
@@ -29,7 +28,6 @@ function List() {
           id="productType"
         >
           <option value="">Todos</option>
-
           {listEstatus.map((x) => (
             <option key={x} value={x}>
               {x}
@@ -38,12 +36,13 @@ function List() {
         </select>
       </div>
 
-      {loading ? (
-        <Loading />
-      ) : error ? (
+      {error && (
         <p className="text-sm text-red-600 px-1">
           No se pudieron cargar los pedidos
         </p>
+      )}
+      {loading ? (
+        <Loading />
       ) : (
         <div className="flex flex-col gap-2.5" id="orderList">
           {filteredOrders.map((item) => (
@@ -55,22 +54,16 @@ function List() {
                 <span className="text-sm font-bold text-on-surface">
                   {item.cliente}
                 </span>
-
                 <span className="text-sm font-bold text-primary">
                   ${item.precio}
                 </span>
               </div>
-
               <div className="flex items-center gap-2 text-xs text-secondary">
                 <span className="px-2 py-0.5 rounded bg-surface-container-low text-on-surface font-medium">
                   {item.categoria}
                 </span>
-
-                <span className="truncate">
-                  {item.direccion_destino} #420
-                </span>
+                <span className="truncate">{item.direccion_destino} #420</span>
               </div>
-
               {item.descripcion}
             </article>
           ))}

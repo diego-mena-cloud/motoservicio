@@ -30,22 +30,61 @@ function Map() {
     async function inicializarMapa() {
       try {
         setISLoading(true);
+        const currentPosition = await new Promise<GeolocationPosition | null>(
+          (resolve) => {
+            if (!navigator.geolocation) {
+              resolve(null);
+              return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+              resolve,
+              () => resolve(null),
+              {
+                enableHighAccuracy: true,
+                timeout: 10000,
+              },
+            );
+          },
+        );
         const { Map } = await importLibrary("maps");
+        const { AdvancedMarkerElement } = await importLibrary("marker");
 
         if (!mapElement.current) {
           return;
         }
 
-        new Map(mapElement.current, {
-          center: {
-            lat: 18.5141463,
-            lng: -88.3059787,
-          },
+        const position = currentPosition
+          ? {
+              lat: currentPosition?.coords.latitude,
+              lng: currentPosition?.coords.longitude,
+            }
+          : {
+              lat: 18.5141463,
+              lng: -88.3059787,
+            };
+
+        const map = new Map(mapElement.current, {
+          center: position,
           zoom: 14,
+          mapId: import.meta.env.VITE_GOOGLE_MAPS_MAP_ID,
           mapTypeControl: true, // tab para ver Mapa o Satelite
           streetViewControl: true, //muñequito para caminar en la calle
           fullscreenControl: true, //boton para hacer full el mapa
         });
+
+        if (currentPosition) {
+          const locationDot = document.createElement("div");
+          locationDot.className =
+            "h-4 w-4 rounded-full border-2 border-white bg-blue-500 shadow-[0_0_0_8px_rgba(59,130,246,0.25)] animate-pulse";
+
+          new AdvancedMarkerElement({
+            map,
+            position,
+            content: locationDot,
+            zIndex: 1000,
+          });
+        }
       } catch (error) {
         console.log("No se pudo cargar Google Maps", error);
         setLoadError("No se pudo cargar el mapa");

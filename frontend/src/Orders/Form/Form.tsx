@@ -1,16 +1,22 @@
 import { useState, type FormEvent } from "react";
+import { getCustomers } from "../../api/customers";
+import { useApi } from "../../Hooks/useApi";
+import { getCategories } from "../../api/categories";
 
 function Form() {
-  const [nombre, setNombre] = useState("");
-  const [tipo, setTipo] = useState("");
+  const clientes = useApi(getCustomers, []);
+  const categorias = useApi(getCategories, []);
   const [referencia, setReferencia] = useState("");
   const [precio, setPrecio] = useState("");
+
+  const [clienteId, setClienteId] = useState("");
+  const [categoriaId, setCategoriaId] = useState("");
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
 
-    console.log("El clientes se llama: ", nombre);
-    console.log("El tipo de su paquete es: ", tipo);
+    console.log("El clientes se llama: ", clienteId);
+    console.log("El tipo de su paquete es: ", categoriaId);
     console.log("La referencia de su casa es:", referencia);
     console.log("Se le va a cobrar: ", precio);
   };
@@ -25,6 +31,19 @@ function Form() {
           Ingresa los datos esenciales de la carrera
         </p>
       </div>
+
+      {clientes.error && (
+        <div className="text-sm text-red-600 px-1">
+          No se pudieron cargar los clientes
+        </div>
+      )}
+
+      {categorias.error && (
+        <div className="text-sm text-red-600 px-1">
+          No se pudieron cargar las categorias
+        </div>
+      )}
+
       <form
         className="flex flex-col gap-3.5"
         id="orderForm"
@@ -35,15 +54,33 @@ function Form() {
           <label className="text-xs font-semibold text-secondary">
             Nombre del Cliente
           </label>
-          <input
-            className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface text-sm text-on-surface placeholder:text-secondary/50 focus:outline-none focus:border-primary focus:bg-white transition-all"
-            id="clientName"
-            placeholder="Ej. Farmacia San José"
-            required
-            type="text"
-            value={nombre}
-            onChange={(n) => setNombre(n.target.value)}
-          />
+          <div className="flex gap-2">
+            <select
+              value={clienteId}
+              onChange={(t) => setClienteId(t.target.value)}
+              className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface text-sm text-on-surface focus:outline-none focus:border-primary focus:bg-white trasition-all"
+              id="clientName"
+              required
+            >
+              <option value="" disabled>
+                Seleccione un cliente
+              </option>
+              {clientes.data.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre} {c.apellido_paterno} {c.apellido_materno}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="shrink-0 h-11 px-3 rounded-xl border border-primary text-primary text-sm font-semibold flex items-center gap-1 hover:bg-primary hover:text-white transition-all"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                person_add
+              </span>
+              Nuevo
+            </button>
+          </div>
         </div>
         {/* Tipo de Producto */}
         <div className="flex flex-col gap-1">
@@ -51,16 +88,20 @@ function Form() {
             Tipo de Producto
           </label>
           <select
-            value={tipo}
-            onChange={(t) => setTipo(t.target.value)}
-            className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface text-sm text-on-surface focus:outline-none focus:border-primary focus:bg-white transition-all"
+            value={categoriaId}
+            onChange={(t) => setCategoriaId(t.target.value)}
+            className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface text-sm text-on-surface focus:outline-none focus:border-primary focus:bg-white trasition-all"
             id="productType"
+            required
           >
-            <option value="Medicinas / Farmacia">Medicinas / Farmacia</option>
-            <option value="Comida preparada">Comida preparada</option>
-            <option value="Documentos / Sobres">Documentos / Sobres</option>
-            <option value="Paquetería liviana">Paquetería liviana</option>
-            <option value="Repuestos">Repuestos</option>
+            <option value="" disabled>
+              Seleccione una categoria
+            </option>
+            {categorias.data.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
           </select>
         </div>
         {/* Referencia del Destino / Dirección */}

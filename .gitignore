@@ -30,8 +30,10 @@ dist-ssr
 !.env.example
 
 backend/.env
+.env
 backend/.env.*
 !backend/.env.example
+.env.example
 
 frontend/.env
 frontend/.env.*

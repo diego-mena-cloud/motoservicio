@@ -183,45 +183,204 @@ app.post("/api/pedidos", async (req, res) => {
   }
 });
 
-const camposPedido = [
-  "cliente_id",
-  "categoria_id",
-  "repartidor_id",
-  "estado_id",
-  "precio",
-  "descripcion",
-  "destino_lat",
-  "destino_lng",
-  "duracion_min",
-  "distancia_km",
-  "direccion_origen",
-  "direccion_destino",
-  "origen_lat",
-  "origen_lng",
-];
 
-const camposCliente = [
-  "nombre",
-  "apellido_paterno",
-  "apellido_materno",
-  "telefono",
-  "direccion",
-  "correo",
-];
+const ID_MAXIMO = 2147483647;
 
-const camposCategoria = ["nombre"];
+const camposPedido = {
+  cliente_id: { tipo: "entero", min: 1, max: ID_MAXIMO },
+  categoria_id: { tipo: "entero", min: 1, max: ID_MAXIMO },
+  repartidor_id: { tipo: "entero", min: 1, max: ID_MAXIMO },
+  estado_id: { tipo: "entero", min: 1, max: ID_MAXIMO },
+  precio: { tipo: "decimal", min: 0, max: 99999999.99, decimales: 2 },
+  descripcion: { tipo: "texto", nullable: true, permitirVacio: true },
+  destino_lat: { tipo: "decimal", nullable: true, min: -90, max: 90 },
+  destino_lng: { tipo: "decimal", nullable: true, min: -180, max: 180 },
+  duracion_min: { tipo: "entero", nullable: true, min: 0, max: ID_MAXIMO },
+  distancia_km: { tipo: "decimal", nullable: true, min: 0, max: 99999999.99, decimales: 2 },
+  direccion_origen: { tipo: "texto", nullable: true, permitirVacio: true },
+  direccion_destino: { tipo: "texto", nullable: true, permitirVacio: true },
+  origen_lat: { tipo: "decimal", nullable: true, min: -90, max: 90 },
+  origen_lng: { tipo: "decimal", nullable: true, min: -180, max: 180 },
+};
 
-async function actualizarRegistro(req, res, tabla, camposPermitidos, mensaje) {
-  const id = Number(req.params.id);
+const camposCliente = {
+  nombre: { tipo: "texto", obligatorio: true, maxLength: 100 },
+  apellido_paterno: { tipo: "texto", obligatorio: true, maxLength: 100 },
+  apellido_materno: { tipo: "texto", nullable: true, permitirVacio: true, maxLength: 100 },
+  telefono: { tipo: "texto", nullable: true, permitirVacio: true, maxLength: 20 },
+  direccion: { tipo: "texto", nullable: true, permitirVacio: true },
+  correo: { tipo: "texto", nullable: true, maxLength: 254, correo: true },
+};
 
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({ error: "El id no es valido" });
+const camposCategoria = {
+  nombre: { tipo: "texto", obligatorio: true, maxLength: 100 },
+};
+
+function validarId(idRecibido) {
+  if (!/^\d+$/.test(String(idRecibido))) {
+    return null;
   }
 
-  const datos = req.body && typeof req.body === "object" && !Array.isArray(req.body)
-    ? req.body
-    : {};
+  const id = Number(idRecibido);
 
+  if (!Number.isSafeInteger(id) || id <= 0 || id > ID_MAXIMO) {
+    return null;
+  }
+
+  return id;
+}
+
+function validarValor(campo, valor, regla) {
+  if (valor === null) {
+    if (regla.nullable) {
+      return { valido: true, valor: null };
+    }
+
+    return {
+      valido: false,
+      error: `El campo ${campo} no puede ser null`
+    };
+  }
+
+  if (regla.tipo === "texto") {
+    if (typeof valor !== "string") {
+      return {
+        valido: false,
+        error: `El campo ${campo} debe ser texto`
+      };
+    }
+
+    const texto = valor.trim();
+
+    if (texto.length === 0 && !regla.permitirVacio) {
+      return {
+        valido: false,
+        error: `El campo ${campo} no puede estar vacio`
+      };
+    }
+
+    if (regla.maxLength && texto.length > regla.maxLength) {
+      return {
+        valido: false,
+        error: `El campo ${campo} supera el limite de caracteres`
+      };
+    }
+
+    if (
+      regla.correo &&
+      texto.length > 0 &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto)
+    ) {
+      return {
+        valido: false,
+        error: "El correo no tiene un formato valido"
+      };
+    }
+
+    return { valido: true, valor: texto };
+  }
+
+  let numero;
+
+  if (typeof valor === "number") {
+    numero = valor;
+  } else if (
+    typeof valor === "string" &&
+    /^-?\d+(\.\d+)?$/.test(valor.trim())
+  ) {
+    numero = Number(valor);
+  } else {
+    return {
+      valido: false,
+      error: `El campo ${campo} debe ser numerico`
+    };
+  }
+
+  if (!Number.isFinite(numero)) {
+    return {
+      valido: false,
+      error: `El campo ${campo} debe ser un numero valido`
+    };
+  }
+
+  if (regla.tipo === "entero" && !Number.isInteger(numero)) {
+    return {
+      valido: false,
+      error: `El campo ${campo} debe ser entero`
+    };
+  }
+
+  if (regla.decimales !== undefined) {
+    const representacion = String(valor).trim();
+    const decimales = representacion.includes(".")
+      ? representacion.split(".")[1].length
+      : 0;
+
+    if (decimales > regla.decimales) {
+      return {
+        valido: false,
+        error: `El campo ${campo} permite maximo ${regla.decimales} decimales`
+      };
+    }
+  }
+
+  if (regla.min !== undefined && numero < regla.min) {
+    return {
+      valido: false,
+      error: `El campo ${campo} no puede ser menor que ${regla.min}`
+    };
+  }
+
+  if (regla.max !== undefined && numero > regla.max) {
+    return {
+      valido: false,
+      error: `El campo ${campo} no puede ser mayor que ${regla.max}`
+    };
+  }
+
+  return { valido: true, valor: numero };
+}
+
+function responderErrorBD(res, error, mensaje) {
+  if (error.code === "23505") {
+    return res.status(409).json({
+      error: "Ya existe un registro con esos datos"
+    });
+  }
+
+  if (
+    ["23503", "23514", "23502", "22P02", "22001", "22003"].includes(error.code)
+  ) {
+    return res.status(400).json({
+      error: "Los valores enviados no son validos para este registro"
+    });
+  }
+
+  console.error(error);
+
+  return res.status(500).json({
+    error: mensaje
+  });
+}
+
+async function actualizarRegistro(req, res, tabla, reglas, mensaje) {
+  const id = validarId(req.params.id);
+
+  if (id === null) {
+    return res.status(400).json({
+      error: "El id debe ser un entero entre 1 y 2147483647"
+    });
+  }
+
+  const datos = req.body;
+
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+    return res.status(400).json({
+      error: "El body debe ser un objeto JSON"
+    });
+  }
+
+  const camposPermitidos = Object.keys(reglas);
   const camposRecibidos = Object.keys(datos);
 
   const camposNoPermitidos = camposRecibidos.filter(
@@ -256,7 +415,19 @@ async function actualizarRegistro(req, res, tabla, camposPermitidos, mensaje) {
     });
   }
 
-  const valores = camposActualizar.map((campo) => datos[campo]);
+  const valores = [];
+
+  for (const campo of camposActualizar) {
+    const resultado = validarValor(campo, datos[campo], reglas[campo]);
+
+    if (!resultado.valido) {
+      return res.status(400).json({
+        error: resultado.error
+      });
+    }
+
+    valores.push(resultado.valor);
+  }
 
   const instrucciones = camposActualizar
     .map((campo, indice) => `${campo} = $${indice + 1}`)
@@ -274,20 +445,19 @@ async function actualizarRegistro(req, res, tabla, camposPermitidos, mensaje) {
       });
     }
 
-    res.json(result.rows[0]);
+    return res.json(result.rows[0]);
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: mensaje });
+    return responderErrorBD(res, error, mensaje);
   }
 }
 
 app.patch("/api/pedidos/:id/cancelar", async (req, res) => {
-  const id = Number(req.params.id);
+  const id = validarId(req.params.id);
 
-  if (!Number.isInteger(id) || id <= 0) {
+  if (id === null) {
     return res.status(400).json({
-      error: "El id del pedido no es valido"
+      error: "El id debe ser un entero entre 1 y 2147483647"
     });
   }
 
@@ -307,7 +477,8 @@ app.patch("/api/pedidos/:id/cancelar", async (req, res) => {
       `INSERT INTO estados (nombre, descripcion, color)
        VALUES ('Cancelado', 'Pedido cancelado', '#EF4444')
        ON CONFLICT (nombre) DO UPDATE
-       SET descripcion = EXCLUDED.descripcion, color = EXCLUDED.color
+       SET descripcion = EXCLUDED.descripcion,
+           color = EXCLUDED.color
        RETURNING id`
     );
 
@@ -316,76 +487,40 @@ app.patch("/api/pedidos/:id/cancelar", async (req, res) => {
       [estado.rows[0].id, id]
     );
 
-    res.json(result.rows[0]);
+    return res.json(result.rows[0]);
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({
-      error: "Error al cancelar el pedido"
-    });
+    return responderErrorBD(
+      res,
+      error,
+      "Error al cancelar el pedido"
+    );
   }
 });
 
 app.patch("/api/pedidos/:id", (req, res) =>
-  actualizarRegistro(
-    req,
-    res,
-    "pedidos",
-    camposPedido,
-    "Error al modificar el pedido"
-  )
+  actualizarRegistro(req, res, "pedidos", camposPedido, "Error al modificar el pedido")
 );
 
 app.put("/api/pedidos/:id", (req, res) =>
-  actualizarRegistro(
-    req,
-    res,
-    "pedidos",
-    camposPedido,
-    "Error al reemplazar el pedido"
-  )
+  actualizarRegistro(req, res, "pedidos", camposPedido, "Error al reemplazar el pedido")
 );
 
 app.patch("/api/clientes/:id", (req, res) =>
-  actualizarRegistro(
-    req,
-    res,
-    "clientes",
-    camposCliente,
-    "Error al modificar el cliente"
-  )
+  actualizarRegistro(req, res, "clientes", camposCliente, "Error al modificar el cliente")
 );
 
 app.put("/api/clientes/:id", (req, res) =>
-  actualizarRegistro(
-    req,
-    res,
-    "clientes",
-    camposCliente,
-    "Error al reemplazar el cliente"
-  )
+  actualizarRegistro(req, res, "clientes", camposCliente, "Error al reemplazar el cliente")
 );
 
 app.patch("/api/categorias/:id", (req, res) =>
-  actualizarRegistro(
-    req,
-    res,
-    "categorias",
-    camposCategoria,
-    "Error al modificar la categoria"
-  )
+  actualizarRegistro(req, res, "categorias", camposCategoria, "Error al modificar la categoria")
 );
 
 app.put("/api/categorias/:id", (req, res) =>
-  actualizarRegistro(
-    req,
-    res,
-    "categorias",
-    camposCategoria,
-    "Error al reemplazar la categoria"
-  )
+  actualizarRegistro(req, res, "categorias", camposCategoria, "Error al reemplazar la categoria")
 );
-
 
 app.listen(port, () => {
   console.log(`Backend disponible en http://localhost:${port}`);

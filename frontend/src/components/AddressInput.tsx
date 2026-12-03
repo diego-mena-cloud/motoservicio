@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import { useUbicaciones } from "../Hooks/useUbicaciones";
 import { importLibrary } from "@googlemaps/js-api-loader";
@@ -9,24 +8,19 @@ interface AtributosDireccionProps {
   placeholder: string;
   isOrigin?: boolean;
 }
-
 export const AddressInput = ({
   label,
   id,
   placeholder,
   isOrigin,
 }: AtributosDireccionProps) => {
-  const { guardarUbicacion, limpiarUbicacion } = useUbicaciones();
-
+  const { guardarUbicacion } = useUbicaciones();
   const [sugerencias, setSugerencias] = useState<
     google.maps.places.PlacePrediction[]
   >([]);
-
   const [errorDireccion, setErrorDireccion] = useState("");
-
   const tokenSesion =
     useRef<google.maps.places.AutocompleteSessionToken | null>(null);
-
   const direccionSeleccionada = useRef("");
   const [direccion, setDireccion] = useState("");
 
@@ -40,12 +34,10 @@ export const AddressInput = ({
     }
 
     let vigente = true;
-
     const temporizador = window.setTimeout(async () => {
       try {
         const { AutocompleteSessionToken, AutocompleteSuggestion } =
           await importLibrary("places");
-
         tokenSesion.current ??= new AutocompleteSessionToken();
 
         const { suggestions } =
@@ -56,30 +48,30 @@ export const AddressInput = ({
             region: "mx",
             sessionToken: tokenSesion.current,
             locationRestriction: {
-              south: 18.47,
-              west: -88.36,
-              north: 18.58,
-              east: -88.24,
+              south: 18.47, //Limite sur (Rio Hondo)
+              west: -88.36, //Limites oeste (salida a escarcega)
+              north: 18.58, //Limites norte (hacia calderitas)
+              east: -88.24, //Limites este (bahia de Chetumal)
             },
           });
 
         if (vigente) {
+          /**
+           *
+           * [ {placePrediction:"Direccion 1"},
+           *   {placePrediction:"Direccion 2"},
+           * ]
+           * ["Direccion 1", "Direccion 2"]
+           */
           setSugerencias(
             suggestions.flatMap((sugerencia) =>
-              sugerencia.placePrediction
-                ? [sugerencia.placePrediction]
-                : [],
+              sugerencia.placePrediction ? [sugerencia.placePrediction] : [],
             ),
           );
-
           setErrorDireccion("");
         }
       } catch (error) {
-        console.log(
-          "Error al buscar direcciones en Google Places",
-          error,
-        );
-
+        console.log("Error al buscar direcciones en Google Places", error);
         if (vigente) {
           setSugerencias([]);
           setErrorDireccion(
@@ -100,13 +92,11 @@ export const AddressInput = ({
   ) => {
     try {
       const place = prediction.toPlace();
-
       await place.fetchFields({
         fields: ["formattedAddress", "displayName", "location"],
       });
 
       const direccion = place.formattedAddress ?? place.displayName ?? "";
-
       const objUbicacion = {
         nombre: place.displayName ?? "",
         direccion,
@@ -120,18 +110,12 @@ export const AddressInput = ({
       };
 
       guardarUbicacion(objUbicacion);
-
-      console.log(
-        "Ubicacion guardada en el contexto",
-        objUbicacion,
-      );
-
+      console.log("Ubicacion guardada en el contexto", objUbicacion);
       direccionSeleccionada.current = direccion;
       setDireccion(direccion);
       setErrorDireccion("");
       setSugerencias([]);
-
-      tokenSesion.current = null;
+      tokenSesion.current = null; // Reiniciar el token de sesión para la próxima búsqueda
     } catch (error) {
       console.log("Error al seleccionar la dirección", error);
       setErrorDireccion("Error al seleccionar la dirección");
@@ -140,10 +124,7 @@ export const AddressInput = ({
 
   return (
     <div className="relative flex flex-col gap-1">
-      <label className="text-xs font-semibold text-secondary">
-        {label}
-      </label>
-
+      <label className="text-xs font-semibold text-secondary">{label}</label>
       <input
         className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface text-sm text-on-surface placeholder:text-secondary/50 focus:outline-none focus:border-primary focus:bg-white transition-all"
         id={id}
@@ -154,12 +135,8 @@ export const AddressInput = ({
         onChange={(r) => {
           direccionSeleccionada.current = "";
           setDireccion(r.target.value);
-
-          // Eliminar la ubicacion anterior al editar o borrar
-          limpiarUbicacion(isOrigin ?? false);
         }}
       />
-
       {sugerencias.length > 0 && (
         <ul
           className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-border-subtle bg-white shadow-lg"
@@ -178,7 +155,6 @@ export const AddressInput = ({
           ))}
         </ul>
       )}
-
       {errorDireccion && (
         <p className="text-xs text-red-600" role="status">
           {errorDireccion}

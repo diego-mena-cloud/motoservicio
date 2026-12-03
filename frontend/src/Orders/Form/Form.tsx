@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { getCustomers } from "../../api/customers";
 import { useApi } from "../../Hooks/useApi";
 import { getCategories } from "../../api/categories";
+import { AddressInput } from "../../components/AddressInput";
 
 function Form() {
   const clientes = useApi(getCustomers, []);
@@ -104,15 +105,29 @@ function Form() {
             ))}
           </select>
         </div>
-        {/* Referencia del Destino / Dirección */}
+        {/*Dirección Origen*/}
+        <AddressInput
+          label="Dirección de origen"
+          id="dirOrigen"
+          placeholder="Ej. Calle Reforma #123"
+          isOrigin={true}
+        />
+        {/*Dirección Destino*/}
+        <AddressInput
+          label="Dirección de destino"
+          id="dirDestino"
+          placeholder="Ej. Av. Calle Maxuxac #123"
+          isOrigin={false}
+        />
+        {/*Referencia*/}
         <div className="flex flex-col gap-1">
           <label className="text-xs font-semibold text-secondary">
-            Referencia del Destino / Dirección
+            Referencia
           </label>
           <input
             className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-surface text-sm text-on-surface placeholder:text-secondary/50 focus:outline-none focus:border-primary focus:bg-white transition-all"
-            id="destAddress"
-            placeholder="Ej. Av. Las Camelias #420"
+            id="referencia"
+            placeholder="Ej. casa amarilla junto al oxxo"
             required
             type="text"
             value={referencia}
